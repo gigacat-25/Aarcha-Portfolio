@@ -423,7 +423,7 @@ hr { border: 0; }
   box-shadow: 4px 2px 8px rgba(0, 0, 0, 0.5);
 }
 .sm-head { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: linear-gradient(#1c63d8, #4590ee 8%, #1868ce 40%, #1256c0); border-bottom: 2px solid #f09a3e; color: #fff; font: 19px var(--title); text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6); }
-.sm-head img { border: 2px solid #cfe0fb; border-radius: 4px; }
+.sm-head img { padding: 4px; background: linear-gradient(#6fb0ff, #0a3fb0); border: 2px solid #cfe0fb; border-radius: 4px; }
 .sm-cols { flex: 1; min-height: 0; display: flex; overflow: auto; }
 .sm-left, .sm-right { flex: 1; padding: 6px; background: #fff; }
 .sm-right { background: #d3e5fa; border-left: 1px solid #95bdee; }
@@ -457,7 +457,7 @@ hr { border: 0; }
 .logon p { font: 24px var(--logon); }
 .logon button { display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 10px; border: 0; border-radius: 6px; background: none; color: #fff; text-align: left; }
 .logon button:hover, .logon button:focus-visible { background: #00309c; outline: none; }
-.logon img { border: 2px solid #ffd45a; border-radius: 5px; }
+.logon img { padding: 5px; background: linear-gradient(#6fb0ff, #0a3fb0); border: 2px solid #ffd45a; border-radius: 5px; }
 .logon strong { display: block; font: 20px var(--title); }
 
 /* ── Living wallpaper: sky, sun or moon, two cloud strips, hill ── */
