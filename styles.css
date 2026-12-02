@@ -508,14 +508,30 @@ hr { border: 0; }
 [data-sky="dusk"] .hill { filter: brightness(0.66) saturate(0.95) sepia(0.28) hue-rotate(0deg); }
 [data-sky="night"] .hill { filter: brightness(0.36) saturate(0.6) sepia(0) hue-rotate(52deg); }
 
-/* ── Desktop buddy ── */
-.buddy { position: absolute; right: 22px; bottom: 2px; z-index: 1; width: 88px; padding: 0; border: 0; background: none; }
+/* ── Desktop cat ── */
+.buddy { position: absolute; right: 22px; bottom: 2px; z-index: 1; width: 94px; padding: 0; border: 0; background: none; }
 .buddy svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 4px 3px rgba(0, 30, 0, 0.4)); }
 .buddy:focus-visible { outline: 1px dotted #fff; }
-.buddy-body { transform-origin: 50px 92px; animation: breathe 3.2s ease-in-out infinite; }
-.buddy-arm { transform-origin: 85px 52px; }
-.buddy:hover .buddy-arm, .buddy.is-waving .buddy-arm { animation: wave 0.5s ease-in-out infinite alternate; }
-.buddy-lids { transform-origin: 50px 34px; animation: blink 5.5s infinite; }
+.buddy-body { transform-origin: 55px 110px; animation: breathe 3.2s ease-in-out infinite; }
+.buddy-lids { transform-origin: 55px 38px; animation: blink 5.5s infinite; }
+.cat-tail { transform-origin: 80px 103px; animation: wag 1.7s ease-in-out infinite alternate; }
+.cat-ear { animation: twitch 6.5s infinite; }
+.cat-face { transform-origin: 55px 60px; transition: transform 0.2s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.cat-pupils ellipse { transform-box: fill-box; transform-origin: center; transition: transform 0.15s; }
+.cat-arm { pointer-events: none; }
+.cat-arm path { fill: none; stroke-linecap: round; }
+.arm-edge { stroke: #a4520f; stroke-width: 16px; }
+.arm-fur { stroke: #f59a41; stroke-width: 13px; }
+
+/* Mouse nearby: big pupils, fast tail, head leaning in */
+.buddy.is-hunting .cat-pupils ellipse { transform: scaleX(2.1); }
+.buddy.is-hunting .buddy-lids { animation: none; }
+.buddy.is-hunting .cat-tail { animation-duration: 0.35s; }
+.buddy.is-hunting .cat-face { transform: rotate(var(--lean, 0deg)); }
+
+/* Mouse hit: the real pointer hides while a copy is knocked away */
+.is-batted { --arrow: none; --hand: none; }
+.batted { position: fixed; z-index: 999; pointer-events: none; }
 .buddy.is-hopping svg { animation: hop 0.5s cubic-bezier(0.3, 0.6, 0.4, 1); }
 
 /* ── Folders open when you point at them ── */
@@ -569,7 +585,7 @@ hr { border: 0; }
 @keyframes glow { from { opacity: 0.55; } }
 @keyframes twinkle { from { opacity: 0.35; } }
 @keyframes breathe { 50% { transform: scale(1.015, 0.975); } }
-@keyframes wave { from { transform: rotate(-12deg); } to { transform: rotate(26deg); } }
+@keyframes twitch { 0%, 90%, 94%, 98%, 100% { transform: none; } 92%, 96% { transform: rotate(-9deg); } }
 @keyframes wag { from { transform: rotate(-5deg); } to { transform: rotate(7deg); } }
 @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
 @keyframes hop { 25% { transform: scale(1.08, 0.88); } 55% { transform: translateY(-20px) scale(0.96, 1.05); } 85% { transform: scale(1.05, 0.93); } }
@@ -810,5 +826,5 @@ html:not(.js) .win { max-width: 860px; margin: 24px auto; }
 html:not(.js) :is(.taskbar, .buddy, .fan) { display: none; }
 html:not(.js) .scene { position: fixed; inset: 0; z-index: -1; }
 
-/* Short phones: the buddy would cover the last folders */
+/* Short phones: the cat would cover the last folders */
 @media (max-width: 720px) and (max-height: 640px) { .buddy, .balloon { display: none !important; } }

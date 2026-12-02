@@ -1,6 +1,6 @@
 /* ============================================================
    SCRIPT.JS — the retro desktop
-   Windows · taskbar · start menu · Paint · monitor · sky · buddy · stickers · start up
+   Windows · taskbar · start menu · Paint · monitor · sky · cat · stickers · start up
    ============================================================ */
 
 const desktop = document.getElementById('desktop');
@@ -802,7 +802,7 @@ skyKnob.addEventListener('click', nextSky);
 skyBtn.addEventListener('click', nextSky);
 lightKnob.addEventListener('click', () => setLights(document.body.classList.contains('is-dark')));
 
-// ── 12. Desktop buddy: watches the mouse, gives tips ──
+// ── 12. Desktop cat: swats the mouse, gives tips ──
 
 const buddy = document.getElementById('buddy');
 const tip = document.getElementById('tip');
@@ -810,14 +810,17 @@ const TIPS = [
   'Short on time? Open Rotasphere first. 50+ clubs use it.',
   'Press the little sun by the clock. Keep pressing.',
   'Open Paint and draw me something. You can download it.',
-  'Aarcha keeps fish, so I got fish stickers. Drag one anywhere.',
+  'Aarcha keeps fish. I only get the stickers. Drag one anywhere.',
+  'Bring your mouse a little closer. I dare you.',
   'Want to talk to Aarcha? Open Contact Me.',
   'Click any folder to open it. Drag windows by the blue bar.',
 ];
+const hasMouse = window.matchMedia('(hover: hover)');
 let tipAt = 0;
 buddy.addEventListener('click', () => {
   const framed = !phone.matches && !document.body.classList.contains('is-large');
-  if (TIPS[tipAt % TIPS.length].includes('stickers') && !framed) tipAt += 1;
+  const fits = (text) => (framed || !text.includes('stickers')) && (hasMouse.matches || !text.includes('mouse'));
+  while (!fits(TIPS[tipAt % TIPS.length])) tipAt += 1;
   tip.textContent = TIPS[tipAt++ % TIPS.length];
   balloon.hidden = false;
   buddy.classList.remove('is-hopping');
@@ -825,29 +828,151 @@ buddy.addEventListener('click', () => {
   buddy.classList.add('is-hopping');
 });
 
-// Eyes follow the pointer; wall and hill shift a little for depth
-const eyes = buddy.querySelector('.buddy-eyes');
+// Front legs, in the drawing's own units (110 wide). Each runs from a shoulder to a paw.
+const REACH = 86;
+const arms = [...buddy.querySelectorAll('.cat-arm')].map((el, i) => ({
+  el,
+  side: i ? 1 : -1,
+  shoulder: { x: i ? 68 : 42, y: 76 },
+  rest: { x: i ? 65 : 45, y: 103 },
+}));
+const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
+function poseArm({ el, side, shoulder, rest }, paw) {
+  const lift = Math.min(1, Math.hypot(paw.x - rest.x, paw.y - rest.y) / 40);
+  const elbow = mix(shoulder, paw, 0.5);
+  const line = `M${shoulder.x} ${shoulder.y}Q${elbow.x + side * 5 * lift} ${elbow.y + 9 * lift} ${paw.x} ${paw.y}`;
+  el.querySelectorAll('path[class]').forEach((path) => path.setAttribute('d', line));
+  const turn = Math.atan2(paw.y - shoulder.y, paw.x - shoulder.x) * (180 / Math.PI) - 90;
+  el.querySelector('.cat-paw').setAttribute('transform', `translate(${paw.x} ${paw.y}) rotate(${turn * lift})`);
+}
+arms.forEach((arm) => poseArm(arm, arm.rest));
+
+// Where a point on the page sits in the drawing, which leg is closer, and how far it has to go
+function aimAt(point) {
+  const box = buddy.getBoundingClientRect();
+  const unit = box.width / 110;
+  const spot = { x: (point.x - box.left) / unit, y: (point.y - box.top) / unit };
+  const arm = arms[spot.x < 55 ? 0 : 1];
+  return { spot, arm, far: Math.hypot(spot.x - arm.shoulder.x, spot.y - arm.shoulder.y) };
+}
+
+// Paw up, slap down on the target, back to the floor. `target` is read every frame, so it can be chased.
+let swatting = false;
+function swat(target, onHit, onDone) {
+  swatting = true;
+  const { arm } = aimAt(target());
+  const began = performance.now();
+  let hit;
+  let landed = false;
+  arm.el.parentNode.append(arm.el); // the moving leg goes in front
+  const frame = (now) => {
+    const t = Math.max(0, now - began);
+    if (!landed) {
+      const { spot } = aimAt(target());
+      const far = Math.hypot(spot.x - arm.shoulder.x, spot.y - arm.shoulder.y) || 1;
+      hit = mix(arm.shoulder, spot, Math.min(1, REACH / far));
+      buddy.style.setProperty('--lean', `${Math.max(-9, Math.min(9, (spot.x - 55) / 7))}deg`);
+    }
+    const raised = { x: hit.x - arm.side * 8, y: hit.y - 26 };
+    const through = { x: hit.x + arm.side * 7, y: hit.y + 9 };
+    if (t >= 200 && !landed) {
+      landed = true;
+      onHit?.(arm.side);
+    }
+    if (t < 130) poseArm(arm, mix(arm.rest, raised, 1 - (1 - t / 130) ** 2));
+    else if (t < 200) poseArm(arm, mix(raised, hit, ((t - 130) / 70) ** 2));
+    else if (t < 270) poseArm(arm, mix(hit, through, (t - 200) / 70));
+    else if (t < 470) poseArm(arm, mix(through, arm.rest, 1 - (1 - (t - 270) / 200) ** 2));
+    else {
+      poseArm(arm, arm.rest);
+      swatting = false;
+      onDone?.();
+      return;
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// The real pointer can't be moved, so it hides while a copy flies off and springs back
+const fake = new Image();
+fake.className = 'batted';
+fake.alt = '';
+fake.src = 'assets/cursor-arrow.png';
+let mouse = null; // where the mouse is, what it is over, and whether the cat can get it
+function placeFake() {
+  fake.style.left = `${mouse.x}px`;
+  fake.style.top = `${mouse.y}px`;
+}
+function knock(side) {
+  if (!mouse.near) return;
+  placeFake();
+  document.body.append(fake);
+  document.documentElement.classList.add('is-batted');
+  fake.animate([
+    { transform: 'none', easing: 'cubic-bezier(0.1, 0.8, 0.3, 1)' },
+    { transform: `translate(${side * 46}px, 20px) rotate(${side * 75}deg)`, offset: 0.35, easing: 'ease-in-out' },
+    { transform: `translate(${side * -7}px, -3px) rotate(${side * -12}deg)`, offset: 0.8, easing: 'ease-out' },
+    { transform: 'none' },
+  ], { duration: 480 }).onfinish = () => {
+    fake.remove();
+    document.documentElement.classList.remove('is-batted');
+  };
+}
+
+// Only the open desktop is fair game, so folders, windows and the taskbar stay easy to click
+const isFair = (el) => Boolean(el.closest?.('.desktop')) && !el.closest('.win, .icon, .balloon');
+let hits = 0; // since the mouse last moved: the cat gets bored after three
+let readyAt = 0;
+let again = 0;
+function hunt() {
+  clearTimeout(again);
+  buddy.classList.toggle('is-hunting', mouse.near);
+  if (swatting || !mouse.near || hits >= 3) return;
+  const wait = readyAt - performance.now();
+  if (wait > 0) {
+    again = setTimeout(hunt, wait);
+    return;
+  }
+  hits += 1;
+  swat(() => mouse, knock, () => {
+    readyAt = performance.now() + 260;
+    hunt();
+  });
+}
+document.documentElement.addEventListener('pointerleave', () => {
+  if (!mouse) return;
+  mouse.near = false;
+  hunt();
+});
+// No mouse on a phone: it slaps the spot you tap
+window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch' || calm.matches || swatting || !isFair(e.target)) return;
+  const tap = { x: e.clientX, y: e.clientY };
+  if (aimAt(tap).far < REACH + 8) swat(() => tap);
+});
+
+// The wall and hill shift a little with the mouse, for depth
 const wall = document.querySelector('.wall');
 const hill = document.querySelector('.hill');
-let pointer = null;
+let queued = false;
 window.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch' || calm.matches) return;
-  if (!pointer) {
-    requestAnimationFrame(() => {
-      const box = buddy.getBoundingClientRect();
-      const dx = pointer.x - (box.left + box.width / 2);
-      const dy = pointer.y - (box.top + box.height * 0.36);
-      const far = Math.hypot(dx, dy) || 1;
-      const look = Math.min(4.5, far / 12) / far;
-      eyes.style.transform = `translate(${dx * look}px, ${dy * look}px)`;
-      const sx = pointer.x / innerWidth - 0.5;
-      const sy = pointer.y / innerHeight - 0.5;
-      wall.style.transform = `translate(${sx * -20}px, ${sy * -14}px)`;
-      hill.style.transform = `translateX(${sx * 12}px)`;
-      pointer = null;
-    });
-  }
-  pointer = { x: e.clientX, y: e.clientY };
+  mouse = { x: e.clientX, y: e.clientY, over: e.target, near: Boolean(mouse?.near) };
+  hits = 0;
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    mouse.near = isFair(mouse.over) && aimAt(mouse).far < REACH + 8;
+    placeFake();
+    const sx = mouse.x / innerWidth - 0.5;
+    const sy = mouse.y / innerHeight - 0.5;
+    wall.style.transform = `translate(${sx * -20}px, ${sy * -14}px)`;
+    hill.style.transform = `translateX(${sx * 12}px)`;
+    hunt();
+  });
 });
 
 // ── 13. String lights and stickers ──
@@ -908,7 +1033,7 @@ const OLD_LINKS = { '#technical-depth': '#technical', '#p-stackswipe': '#stacksw
 const wanted = isWin(OLD_LINKS[location.hash] || location.hash);
 const welcome = document.getElementById('welcome');
 
-// Icons pop in one by one, then the buddy and its first tip
+// Icons pop in one by one, then the cat and its first tip
 function arrive() {
   open(welcome);
   if (wanted) open(wanted);
@@ -920,8 +1045,12 @@ function arrive() {
     balloon.hidden = false;
     balloon.hidden = balloon.offsetLeft < welcome.offsetLeft + welcome.offsetWidth && balloon.offsetTop < welcome.offsetTop + welcome.offsetHeight;
   }
-  buddy.classList.add('is-waving');
-  setTimeout(() => buddy.classList.remove('is-waving'), 4000);
+  // Hello: two swats at the air
+  const air = () => {
+    const box = buddy.getBoundingClientRect();
+    return { x: box.left + 2, y: box.top + 30 };
+  };
+  if (!calm.matches) setTimeout(() => { if (!swatting) swat(air, null, () => swat(air)); }, 1900);
 }
 
 // The boot screen shows once per visit, never on a link to one project, and any click or key skips it
